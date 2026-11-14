@@ -46,3 +46,8 @@ int am13e_app_coast_observing(void);
 void am13e_app_coast_observer_reset(void);
 int am13e_app_coast_select(int reverse,uint32_t info[6]);
 #endif
+
+#ifdef AM13E_SIM_ONLY_EXECUTION_TRACE
+/* Diagnostic flag only: not an authorization/freshness API. */
+uint32_t am13e_adc_reference_valid_observation(void);
+#endif

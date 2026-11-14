@@ -1,3 +1,4 @@
+#include "execution_trace.h"
 /* ESCape32 Rel17 BEMF: CMPSS0 H CTRIPH -> ECAP1 -> Rel17 policy.
  * TIMG4 belongs to PA26 DShot; TIMG12 owns delayed commutation.
  * AM13E230x TRM SPRUJF2B Table 24-1: CMPSS0 CTRIPH ECAP index 45.
@@ -822,7 +823,18 @@ void am13e_app_motor_bemf_pwm_event(void)
 /* Actual hardware edge -> timestamp -> original Rel17 desync/advance
  * logic. Hardware source is acknowledged before invoking the callback.
  */
+#ifdef AM13E_SIM_ONLY_EXECUTION_TRACE
+static void traced_capture_dispatch(void);
 void ECAP1_IRQHandler(void)
+{
+    E62_X_BEGIN(capture_span);
+    traced_capture_dispatch();
+    E62_X_END(capture_span,E62_X_CAPTURE,0U,0U,0U);
+}
+static void traced_capture_dispatch(void)
+#else
+void ECAP1_IRQHandler(void)
+#endif
 {
     /* Do not touch an uninitialized/unpowered ECAP1 peripheral. */
     if(!initialized)bemf_fault();

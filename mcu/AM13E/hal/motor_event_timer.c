@@ -7,8 +7,11 @@
 #include "motor_timer_math.h"
 #include "motor_backend.h"
 #include "motor_audio_hw.h"
-#ifdef AM13E_SIM_ONLY_SC5_COMMUTATION_ADMISSION
+#include "execution_trace.h"
+#if defined(AM13E_SIM_ONLY_SC5_COMMUTATION_ADMISSION) || defined(AM13E_SIM_ONLY_EXECUTION_TRACE)
 #include "analog_runtime.h"
+#endif
+#ifdef AM13E_SIM_ONLY_SC5_COMMUTATION_ADMISSION
 #if !defined(AM13E_SIM_ONLY_BOARD_PROFILE) || !defined(AM13E_BOARD_SC5_CALIBRATION)
 #error "SC5 commutation admission requires explicit SIM_ONLY calibrated profile"
 #endif
@@ -74,6 +77,8 @@ static void schedule_us(int delay_us)
 {
     if (!initialized || delay_us <= 0 || audio_pcm_timer ||
         am13e_app_motor_audio_mode()) timing_fault();
+    E62_X_ENABLE();
+    E62_X_BEGIN(schedule_span);
     const uint32_t ticks = am13e_motor_us_to_timer_ticks(
         (uint32_t)delay_us, MOTOR_TIMER_HZ);
     if (ticks < 2U) timing_fault();
@@ -98,6 +103,7 @@ static void schedule_us(int delay_us)
     DL_Timer_startCounter(MOTOR_TIMER);
     ++scheduled;
     __set_PRIMASK(irqmask);
+    E62_X_END(schedule_span,E62_X_SCHEDULE,(uint32_t)delay_us,scheduled,0U);
 }
 
 /* Cancel the actual TIMG12 one-shot. Used during Rel17 Stop/Reset and
@@ -107,6 +113,7 @@ static void schedule_us(int delay_us)
  */
 void am13e_app_motor_timing_cancel(void)
 {
+    E62_X_BEGIN(cancel_span);
     const uint32_t irqmask=__get_PRIMASK();
     __disable_irq();
     timer_armed=0U;
@@ -118,6 +125,7 @@ void am13e_app_motor_timing_cancel(void)
     }
     ++cancelled;
     __set_PRIMASK(irqmask);
+    E62_X_END(cancel_span,E62_X_CANCEL,cancelled,0U,0U);
 }
 
 void am13e_app_motor_sine_schedule_us(int period_us)
@@ -140,7 +148,20 @@ void am13e_app_motor_bemf_sine_exit_us(int delay_us)
     schedule_us(delay_us);
 }
 
+#ifdef AM13E_SIM_ONLY_EXECUTION_TRACE
+static void traced_timer_dispatch(void);
 void TIMG12_0_IRQHandler(void)
+{
+    E62_X_BEGIN(timer_span);
+    E62_X_BEGIN(timer_entry);
+    E62_X_END(timer_entry,E62_X_TIMER_ENTRY,am13e_adc_reference_valid_observation(),timer_armed,0U);
+    traced_timer_dispatch();
+    E62_X_END(timer_span,E62_X_TIMER,0U,timer_armed,0U);
+}
+static void traced_timer_dispatch(void)
+#else
+void TIMG12_0_IRQHandler(void)
+#endif
 {
     const uint32_t status = DL_Timer_getEnabledInterruptStatus(
         MOTOR_TIMER, DL_TIMER_INTERRUPT_ZERO_EVENT);
