@@ -1,4 +1,5 @@
 #include "coast_phase_plan.h"
+#include "execution_trace.h"
 /* Option 1 raw ADC0/1/2 housekeeping acquisition. The proposed SOC map
  * is not frozen or PWM synchronized. Only an explicit board calibration
  * enables Rel17 voltage/temperature policy; current codes remain raw.
@@ -61,6 +62,9 @@ static volatile uint32_t adc_have_sample;
 static uint32_t acquisition_tick;
 static volatile AM13E_BemfReference reference_latest;
 static volatile uint32_t reference_valid;
+#ifdef AM13E_SIM_ONLY_EXECUTION_TRACE
+uint32_t am13e_adc_reference_valid_observation(void){return reference_valid;}
+#endif
 static volatile uint32_t blackout_epoch;
 static volatile uint32_t discard_inflight;
 #ifdef AM13E_BOARD_SC5_CALIBRATION
@@ -158,10 +162,16 @@ static void publish_reference_from_raw(void)
         if(valid && am13e_app_coast_observing())am13e_coast_phase_update(&raw,blackout_epoch);
         else am13e_coast_phase_reset();
 #endif
+        E62_X_BEGIN(publish_mask);
         const uint32_t mask=__get_PRIMASK();__disable_irq();
         reference_valid=0U;
         if(valid){reference_latest=ref;reference_valid=1U;}
+        /* Commit observation before unmask; a fatal preemption may never
+         * return to this publisher. Probe overhead is explicit. */
+        E62_X_BEGIN(published);
+        E62_X_END(published,E62_X_PUBLISH,(uint32_t)valid,ref.sample,ref.blackout_epoch);
         __set_PRIMASK(mask);
+        E62_X_END(publish_mask,E62_X_PUBLISH_MASK,(uint32_t)valid,ref.sample,ref.blackout_epoch);
 #ifdef AM13E_EXPERIMENTAL_SC5_EQUIVALENT_REFRESH
         if(valid)am13e_app_motor_bemf_reference_service();
 #endif

@@ -5,6 +5,7 @@
  * src/main.c. This file adapts the TI startup CMSIS vector names only.
  */
 #include "irq_vectors.h"
+#include "execution_trace.h"
 #include "fault_input.h"
 #include "io_backend.h"
 #include "command_capture.h"
@@ -18,6 +19,7 @@
 
 void SysTick_Handler(void)
 {
+    E62_X_BEGIN(tick_span);
     /* PB15 is IO-only: no sampling, IRQ or driver fault processing.
      * PA26 is serviced by the TIMG4 capture/DMA RX backend.
      */
@@ -29,10 +31,12 @@ void SysTick_Handler(void)
     am13e_app_pb14_systick();
     /* BEMF ECAP1 timeouts must be bounded even if no edge arrives. */
     am13e_app_motor_bemf_tick();
+    E62_X_END(tick_span,E62_X_TICK,0U,0U,0U);
 }
 
 void PendSV_Handler(void)
 {
+    E62_X_BEGIN(pendsv_span);
 #ifdef AM13E_EXPERIMENTAL_SC5_PROMPT_PRODUCER
     /* SysTick already pends this worker at16kHz. Process complete raw
      * epochs promptly; keep Rel17's ADC request cadence at1kHz. */
@@ -61,6 +65,7 @@ void PendSV_Handler(void)
     am13e_app_serial_cli_service_pending();
 #endif
 #endif
+    E62_X_END(pendsv_span,E62_X_PENDSV,0U,0U,0U);
 }
 
 void HardFault_Handler(void)
