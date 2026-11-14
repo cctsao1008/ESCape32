@@ -14,7 +14,12 @@ static uint32_t running_now(void){return e62_unit_running;}
 #include <dl_ecap.h>
 static uint32_t clock_now(void){return DL_ECAP_getTimeStampCounter(ECAP1);}
 static uint32_t mask_now(void){return __get_PRIMASK();}
+#ifdef E62_EXEC_TRACE_REGISTER_TEST
+/* Host register fixture only: no native exception timing claim. */
+static uint32_t ipsr_now(void){return 0U;}
+#else
 static uint32_t ipsr_now(void){return __get_IPSR();}
+#endif
 static uint32_t running_now(void){return !!(ECAP1->ECCTL2&ECAP_ECCTL2_TSCTRSTOP_MASK);}
 #define disable_irq() __disable_irq()
 #define restore_irq(m) __set_PRIMASK(m)

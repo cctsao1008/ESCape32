@@ -18,7 +18,12 @@ for arg in "$@"; do
 done
 if [ "${#extra[@]}" -gt 0 ]; then
     if [ "${E62_SC5_TIMER_ADMISSION:-0}" = 1 ]; then extra+=(-DAM13E_SIM_ONLY_SC5_COMMUTATION_ADMISSION=1); fi
-    exec "$E62_SC5_HOST_CC" "${extra[@]}" "$@" mcu/AM13E/hal/coast_phase_plan.c
+    trace_source=()
+    if [ "${E62_SC5_EXECUTION_TRACE:-0}" = 1 ]; then
+        extra+=(-DAM13E_SIM_ONLY_EXECUTION_TRACE=1 -DE62_EXEC_TRACE_REGISTER_TEST=1)
+        trace_source=(mcu/AM13E/hal/execution_trace.c)
+    fi
+    exec "$E62_SC5_HOST_CC" "${extra[@]}" "$@" mcu/AM13E/hal/coast_phase_plan.c "${trace_source[@]}"
 fi
 exec "$E62_SC5_HOST_CC" "$@"
 CC
